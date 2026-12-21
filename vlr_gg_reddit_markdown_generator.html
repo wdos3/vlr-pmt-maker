@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VLR.gg → Reddit Markdown Generator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            vlr: {
+              bg: '#0b0e13',
+              surface: '#11161f',
+              card: '#161c27',
+              border: '#242d3d',
+              accent: '#ff4655',
+              accentHover: '#e63946',
+              redditLink: '#4ba3ff',
+              redditVisited: '#e066ff',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background: #0b0e13;
+      color: #e6ebf2;
+    }
+    /* Reddit-like preview styling */
+    .reddit-preview h1 {
+      font-size: 1.55rem;
+      font-weight: 700;
+      margin: 0 0 0.65rem;
+      line-height: 1.3;
+    }
+    .reddit-preview h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin: 1.4rem 0 0.6rem;
+      color: #eef2f6;
+    }
+    .reddit-preview h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin: 1.1rem 0 0.5rem;
+      color: #eef2f6;
+    }
+    .reddit-preview p {
+      margin: 0.55rem 0;
+      line-height: 1.5;
+      color: #d7dee8;
+      font-size: 0.9375rem;
+    }
+    .reddit-preview hr {
+      border: 0;
+      border-top: 1px solid #2a3342;
+      margin: 1rem 0;
+    }
+    .reddit-preview a {
+      color: #62b0ff;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .reddit-preview a.visited-style {
+      color: #ee66ff;
+    }
+    .reddit-preview table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.6rem 0 0.9rem;
+      font-size: 0.875rem;
+      background: #0e131b;
+      border-radius: 0.5rem;
+      overflow: hidden;
+      border: 1px solid #222a38;
+    }
+    .reddit-preview th,
+    .reddit-preview td {
+      padding: 0.5rem 0.7rem;
+      text-align: left;
+      border-bottom: 1px solid #1d2532;
+      white-space: nowrap;
+    }
+    .reddit-preview th {
+      background: #171d28;
+      font-weight: 700;
+      color: #f3f6fa;
+    }
+    .reddit-preview tr:last-child td {
+      border-bottom: 0;
+    }
+    .reddit-preview tr.sub-header td {
+      background: #171d28;
+      font-weight: 700;
+      color: #f3f6fa;
+    }
+    .reddit-preview .table-wrap {
+      overflow-x: auto;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0e131b; }
+    ::-webkit-scrollbar-thumb { background: #2b3547; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4961; }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+    <!-- Top Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-vlr-border">
+      <h1 class="text-lg font-bold tracking-tight text-white">VLR → Reddit</h1>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnLoadDemo" type="button" class="px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border border-vlr-border bg-vlr-card hover:bg-slate-800 text-slate-200 transition">
+          Load Example
+        </button>
+        <button id="btnCopyTop" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-vlr-accent hover:bg-vlr-accentHover text-white transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          Copy Markdown
+        </button>
+      </div>
+    </header>
+
+    <!-- Input Card -->
+    <section class="mt-5 bg-vlr-surface border border-vlr-border rounded-2xl overflow-hidden">
+      <!-- Mode Tabs -->
+      <div class="flex items-center gap-1 px-3 pt-3 border-b border-vlr-border overflow-x-auto">
+        <button type="button" data-tab="url" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-lg border-b-2 border-vlr-accent text-white bg-vlr-card/60 whitespace-nowrap transition">
+          URL
+        </button>
+        <button type="button" data-tab="html" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+          HTML
+        </button>
+        <button type="button" data-tab="options" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+          Options
+        </button>
+      </div>
+
+      <!-- Tab: URL Fetch -->
+      <div id="panel-url" class="tab-panel p-4 sm:p-5">
+        <div class="flex flex-col md:flex-row gap-3">
+          <div class="flex-1">
+            <input
+              id="matchUrl"
+              type="url"
+              placeholder="https://www.vlr.gg/..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-vlr-bg border border-vlr-border text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-vlr-accent/50 focus:border-vlr-accent"
+            />
+          </div>
+          <div class="md:w-44 shrink-0">
+            <select id="proxyMode" aria-label="Proxy" class="w-full px-3 py-2.5 rounded-xl bg-vlr-bg border border-vlr-border text-sm text-white focus:outline-none focus:ring-2 focus:ring-vlr-accent/50 focus:border-vlr-accent">
+              <option value="auto">Auto proxy</option>
+              <option value="codetabs">CodeTabs</option>
+              <option value="corsdev">cors.dev</option>
+              <option value="allorigins">AllOrigins</option>
+              <option value="custom">Custom proxy</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button id="btnFetch" type="button" class="w-full md:w-auto px-5 py-2.5 rounded-xl bg-vlr-accent hover:bg-vlr-accentHover disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition flex items-center justify-center gap-2 whitespace-nowrap">
+              <span id="fetchSpinner" class="hidden w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+              <span id="fetchLabel">Generate</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="customProxyWrap" class="hidden mt-3">
+          <input
+            id="customProxyUrl"
+            type="url"
+            placeholder="https://your-proxy.example.com/?url="
+            class="w-full px-3.5 py-2 rounded-xl bg-vlr-bg border border-vlr-border text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-vlr-accent/50"
+          />
+        </div>
+        <button type="button" id="jumpToHtml" class="hidden"></button>
+      </div>
+
+      <!-- Tab: Paste HTML / Upload -->
+      <div id="panel-html" class="tab-panel hidden p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+          <span class="text-xs text-slate-400">Paste source (<kbd class="px-1 rounded bg-slate-800 border border-slate-700 font-mono text-[11px]">Ctrl+U</kbd>) or upload file.</span>
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-vlr-border bg-vlr-card hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer transition shrink-0">
+            Upload .html
+            <input id="htmlFileInput" type="file" accept=".html,.htm,.txt" class="hidden" />
+          </label>
+        </div>
+        <div class="mb-3">
+          <input
+            id="htmlMatchUrl"
+            type="url"
+            placeholder="Match URL (optional)"
+            class="w-full px-3.5 py-2 rounded-xl bg-vlr-bg border border-vlr-border text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-vlr-accent/50"
+          />
+        </div>
+        <textarea
+          id="rawHtml"
+          rows="5"
+          placeholder="Paste HTML..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-vlr-bg border border-vlr-border text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-vlr-accent/50"
+        ></textarea>
+        <div class="mt-3 flex items-center justify-end gap-2">
+          <button id="btnClearHtml" type="button" class="px-3.5 py-2 rounded-xl border border-vlr-border bg-vlr-card hover:bg-slate-800 text-xs sm:text-sm font-medium text-slate-300 transition">
+            Clear
+          </button>
+          <button id="btnParseHtml" type="button" class="px-5 py-2 rounded-xl bg-vlr-accent hover:bg-vlr-accentHover text-white text-xs sm:text-sm font-semibold transition">
+            Parse HTML
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab: Formatting Options -->
+      <div id="panel-options" class="tab-panel hidden p-4 sm:p-5">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-vlr-bg border border-vlr-border cursor-pointer text-xs sm:text-sm text-slate-200">
+            <input id="optHeaderH1" type="checkbox" checked class="accent-[#ff4655]" />
+            <span>H1 header</span>
+          </label>
+          <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-vlr-bg border border-vlr-border cursor-pointer text-xs sm:text-sm text-slate-200">
+            <input id="optIncludeDetailedLink" type="checkbox" checked class="accent-[#ff4655]" />
+            <span>Stats link</span>
+          </label>
+          <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-vlr-bg border border-vlr-border cursor-pointer text-xs sm:text-sm text-slate-200">
+            <input id="optBoldAgents" type="checkbox" checked class="accent-[#ff4655]" />
+            <span>Bold agents</span>
+          </label>
+          <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-vlr-bg border border-vlr-border cursor-pointer text-xs sm:text-sm text-slate-200">
+            <input id="optIncludeMapHeading" type="checkbox" checked class="accent-[#ff4655]" />
+            <span>Map Stats title</span>
+          </label>
+          <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-vlr-bg border border-vlr-border cursor-pointer text-xs sm:text-sm text-slate-200">
+            <input id="optTitleIncludeStage" type="checkbox" class="accent-[#ff4655]" />
+            <span>Full sub-stage</span>
+          </label>
+          <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-vlr-bg border border-vlr-border cursor-pointer text-xs sm:text-sm text-slate-200">
+            <input id="optTitleIncludeSuffix" type="checkbox" checked class="accent-[#ff4655]" />
+            <span>PMT suffix</span>
+          </label>
+          <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-vlr-bg border border-vlr-border cursor-pointer text-xs sm:text-sm text-slate-200">
+            <input id="optRoundGrid" type="checkbox" class="accent-[#ff4655]" />
+            <span>Round grid</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Status Banner -->
+      <div id="statusBar" class="hidden px-4 sm:px-5 py-2.5 text-xs sm:text-sm border-t border-vlr-border flex items-center gap-2"></div>
+    </section>
+
+    <!-- Auto-Generated Reddit Post Title Bar -->
+    <section class="mt-4 flex items-center gap-2">
+      <input
+        id="postTitleOutput"
+        type="text"
+        spellcheck="false"
+        aria-label="Post title"
+        placeholder="Post title"
+        class="flex-1 px-3.5 py-2.5 rounded-xl bg-vlr-surface border border-vlr-border text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-vlr-accent/50 focus:border-vlr-accent"
+      />
+      <button id="btnCopyTitle" type="button" class="px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-xl bg-vlr-card hover:bg-slate-800 border border-vlr-border text-slate-200 transition whitespace-nowrap">
+        Copy Title
+      </button>
+    </section>
+
+    <!-- Main Output Split View -->
+    <section class="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Left: Raw Markdown Editor -->
+      <div class="bg-vlr-surface border border-vlr-border rounded-2xl flex flex-col overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-vlr-border flex items-center justify-between gap-2 bg-vlr-card/40">
+          <div class="flex items-center gap-2 min-w-0">
+            <h2 class="text-sm font-semibold text-white truncate">Markdown</h2>
+            <span id="filenameBadge" class="hidden sm:inline-block text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 truncate max-w-[200px]"></span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnDownload" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-vlr-border bg-vlr-card hover:bg-slate-800 text-slate-200 transition">
+              .txt
+            </button>
+            <button id="btnCopy" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-vlr-accent hover:bg-vlr-accentHover text-white transition">
+              Copy
+            </button>
+          </div>
+        </div>
+        <textarea
+          id="markdownOutput"
+          spellcheck="false"
+          placeholder="Output appears here."
+          class="w-full flex-1 min-h-[500px] p-4 bg-[#0d1118] text-slate-200 font-mono text-xs leading-relaxed resize-y focus:outline-none placeholder-slate-600"
+        ></textarea>
+      </div>
+
+      <!-- Right: Live Rendered Preview -->
+      <div class="bg-vlr-surface border border-vlr-border rounded-2xl flex flex-col overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-vlr-border flex items-center justify-between gap-2 bg-vlr-card/40">
+          <h2 class="text-sm font-semibold text-white">Preview</h2>
+          <span id="matchSummaryBadge" class="text-[11px] text-slate-400"></span>
+        </div>
+        <div id="redditPreview" class="reddit-preview flex-1 min-h-[500px] max-h-[780px] overflow-y-auto p-5 bg-[#0e1113]"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-medium shadow-lg transition-opacity duration-200"></div>
+
+  <script>
+    const BASE_URL = 'https://www.vlr.gg';
+
+    // Grounded pre-loaded example: BBL Esports vs PEAKY (TESFED Turkish Cup 2026)
+    const EXAMPLE_MATCH = {
+      matchUrl: 'https://www.vlr.gg/802295/bbl-esports-vs-peaky-tesfed-turkish-cup-2026-main-event-opening-b',
+      eventName: 'TESFED Turkish Cup 2026',
+      eventSeries: 'Main Event: Opening (B)',
+      team1: { name: 'BBL Esports', url: 'https://www.vlr.gg/team/397/bbl-esports', score: '2' },
+      team2: { name: 'PEAKY', url: 'https://www.vlr.gg/team/23072/peaky', score: '0' },
+      isExample: true,
+      maps: [
+        {
+          gameId: 'summit',
+          mapName: 'SUMMIT',
+          statsUrl: 'https://www.vlr.gg/802295/bbl-esports-vs-peaky-tesfed-turkish-cup-2026-main-event-opening-b',
+          t1Halves: [{ side: 'DEF', val: '8' }, { side: 'ATK', val: '5' }],
+          t1Total: '13',
+          t2Halves: [{ side: 'ATK', val: '4' }, { side: 'DEF', val: '3' }],
+          t2Total: '7',
+          rounds: [
+            { num: 1, winner: 2, side: 'ATK' },
+            { num: 2, winner: 2, side: 'ATK' },
+            { num: 3, winner: 1, side: 'DEF' },
+            { num: 4, winner: 1, side: 'DEF' },
+            { num: 5, winner: 1, side: 'DEF' },
+            { num: 6, winner: 2, side: 'ATK' },
+            { num: 7, winner: 1, side: 'DEF' },
+            { num: 8, winner: 1, side: 'DEF' },
+            { num: 9, winner: 1, side: 'DEF' },
+            { num: 10, winner: 1, side: 'DEF' },
+            { num: 11, winner: 1, side: 'DEF' },
+            { num: 12, winner: 2, side: 'ATK' },
+            { num: 13, winner: 1, side: 'ATK' },
+            { num: 14, winner: 1, side: 'ATK' },
+            { num: 15, winner: 2, side: 'DEF' },
+            { num: 16, winner: 1, side: 'ATK' },
+            { num: 17, winner: 1, side: 'ATK' },
+            { num: 18, winner: 2, side: 'DEF' },
+            { num: 19, winner: 2, side: 'DEF' },
+            { num: 20, winner: 1, side: 'ATK' }
+          ],
+          t1Players: [
+            { name: 'Lar0k', url: 'https://www.vlr.gg/search/?q=Lar0k', agent: 'HUSH', rating: '1.47', acs: '242', k: '17', d: '9', a: '8' },
+            { name: 'ComeBack', url: 'https://www.vlr.gg/search/?q=ComeBack', agent: 'NEON', rating: '1.39', acs: '335', k: '23', d: '15', a: '6' },
+            { name: 'oroni', url: 'https://www.vlr.gg/search/?q=oroni', agent: 'KILLJOY', rating: '1.23', acs: '207', k: '15', d: '10', a: '6' },
+            { name: 'Rosé', url: 'https://www.vlr.gg/search/?q=Ros%C3%A9', agent: 'FADE', rating: '0.94', acs: '166', k: '14', d: '13', a: '3' },
+            { name: 'Loita', url: 'https://www.vlr.gg/search/?q=Loita', agent: 'ASTRA', rating: '0.81', acs: '165', k: '11', d: '14', a: '8' }
+          ],
+          t2Players: [
+            { name: 'zane', url: 'https://www.vlr.gg/search/?q=zane', agent: 'CLOVE', rating: '1.02', acs: '203', k: '15', d: '17', a: '5' },
+            { name: '0x0', url: 'https://www.vlr.gg/search/?q=0x0', agent: 'NEON', rating: '0.95', acs: '217', k: '15', d: '16', a: '3' },
+            { name: 'b3zginn', url: 'https://www.vlr.gg/search/?q=b3zginn', agent: 'HUSH', rating: '0.94', acs: '187', k: '15', d: '15', a: '1' },
+            { name: 'panw1d', url: 'https://www.vlr.gg/search/?q=panw1d', agent: 'CYPHER', rating: '0.67', acs: '144', k: '9', d: '16', a: '5' },
+            { name: 'troxy', url: 'https://www.vlr.gg/search/?q=troxy', agent: 'FADE', rating: '0.43', acs: '105', k: '6', d: '16', a: '3' }
+          ]
+        },
+        {
+          gameId: 'lotus',
+          mapName: 'LOTUS',
+          statsUrl: 'https://www.vlr.gg/802295/bbl-esports-vs-peaky-tesfed-turkish-cup-2026-main-event-opening-b',
+          t1Halves: [{ side: 'DEF', val: '8' }, { side: 'ATK', val: '5' }],
+          t1Total: '13',
+          t2Halves: [{ side: 'ATK', val: '4' }, { side: 'DEF', val: '0' }],
+          t2Total: '4',
+          t1Players: [
+            { name: 'Loita', url: 'https://www.vlr.gg/search/?q=Loita', agent: 'OMEN', rating: '1.77', acs: '320', k: '17', d: '8', a: '11' },
+            { name: 'Rosé', url: 'https://www.vlr.gg/search/?q=Ros%C3%A9', agent: 'FADE', rating: '1.32', acs: '227', k: '15', d: '8', a: '10' },
+            { name: 'ComeBack', url: 'https://www.vlr.gg/search/?q=ComeBack', agent: 'NEON', rating: '1.30', acs: '282', k: '18', d: '11', a: '3' },
+            { name: 'oroni', url: 'https://www.vlr.gg/search/?q=oroni', agent: 'CYPHER', rating: '1.17', acs: '205', k: '12', d: '8', a: '3' },
+            { name: 'Lar0k', url: 'https://www.vlr.gg/search/?q=Lar0k', agent: 'HUSH', rating: '0.97', acs: '175', k: '12', d: '10', a: '3' }
+          ],
+          t2Players: [
+            { name: 'zane', url: 'https://www.vlr.gg/search/?q=zane', agent: 'CLOVE', rating: '0.89', acs: '243', k: '13', d: '16', a: '4' },
+            { name: 'panw1d', url: 'https://www.vlr.gg/search/?q=panw1d', agent: 'CYPHER', rating: '0.87', acs: '182', k: '11', d: '14', a: '2' },
+            { name: 'b3zginn', url: 'https://www.vlr.gg/search/?q=b3zginn', agent: 'HUSH', rating: '0.70', acs: '136', k: '7', d: '14', a: '5' },
+            { name: '0x0', url: 'https://www.vlr.gg/search/?q=0x0', agent: 'NEON', rating: '0.59', acs: '161', k: '8', d: '16', a: '4' },
+            { name: 'troxy', url: 'https://www.vlr.gg/search/?q=troxy', agent: 'FADE', rating: '0.48', acs: '100', k: '6', d: '14', a: '2' }
+          ]
+        }
+      ]
+    };
+
+    const state = {
+      currentMatch: null,
+      filename: 'bbl_esports_vs_peaky_reddit.txt',
+      toastTimer: null
+    };
+
+    // DOM refs
+    const els = {
+      tabBtns: document.querySelectorAll('.tab-btn'),
+      tabPanels: document.querySelectorAll('.tab-panel'),
+      matchUrl: document.getElementById('matchUrl'),
+      proxyMode: document.getElementById('proxyMode'),
+      customProxyWrap: document.getElementById('customProxyWrap'),
+      customProxyUrl: document.getElementById('customProxyUrl'),
+      btnFetch: document.getElementById('btnFetch'),
+      fetchSpinner: document.getElementById('fetchSpinner'),
+      fetchLabel: document.getElementById('fetchLabel'),
+      rawHtml: document.getElementById('rawHtml'),
+      htmlMatchUrl: document.getElementById('htmlMatchUrl'),
+      htmlFileInput: document.getElementById('htmlFileInput'),
+      btnParseHtml: document.getElementById('btnParseHtml'),
+      btnClearHtml: document.getElementById('btnClearHtml'),
+      btnLoadDemo: document.getElementById('btnLoadDemo'),
+      btnCopy: document.getElementById('btnCopy'),
+      btnCopyTop: document.getElementById('btnCopyTop'),
+      btnDownload: document.getElementById('btnDownload'),
+      jumpToHtml: document.getElementById('jumpToHtml'),
+      statusBar: document.getElementById('statusBar'),
+      markdownOutput: document.getElementById('markdownOutput'),
+      redditPreview: document.getElementById('redditPreview'),
+      filenameBadge: document.getElementById('filenameBadge'),
+      matchSummaryBadge: document.getElementById('matchSummaryBadge'),
+      toast: document.getElementById('toast'),
+      optHeaderH1: document.getElementById('optHeaderH1'),
+      optIncludeDetailedLink: document.getElementById('optIncludeDetailedLink'),
+      optBoldAgents: document.getElementById('optBoldAgents'),
+      optIncludeMapHeading: document.getElementById('optIncludeMapHeading'),
+      optTitleIncludeStage: document.getElementById('optTitleIncludeStage'),
+      optTitleIncludeSuffix: document.getElementById('optTitleIncludeSuffix'),
+      optRoundGrid: document.getElementById('optRoundGrid'),
+      postTitleOutput: document.getElementById('postTitleOutput'),
+      btnCopyTitle: document.getElementById('btnCopyTitle'),
+    };
+
+    function showToast(msg, isError = false) {
+      els.toast.textContent = msg;
+      els.toast.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-lg ${isError ? 'bg-rose-600' : 'bg-emerald-600'}`;
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        els.toast.classList.add('hidden');
+      }, 2600);
+    }
+
+    function setStatus(message, type = 'info') {
+      const styles = {
+        info: 'bg-sky-500/10 text-sky-300',
+        success: 'bg-emerald-500/10 text-emerald-300',
+        error: 'bg-rose-500/10 text-rose-300',
+        warning: 'bg-amber-500/10 text-amber-300',
+      };
+      els.statusBar.className = `px-4 sm:px-5 py-2.5 text-xs sm:text-sm border-t border-vlr-border flex items-center gap-2 ${styles[type] || styles.info}`;
+      els.statusBar.textContent = message;
+    }
+
+    function clearStatus() {
+      els.statusBar.classList.add('hidden');
+    }
+
+    function switchTab(tabName) {
+      els.tabBtns.forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('border-vlr-accent', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-vlr-card/60', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-slate-400', !active);
+      });
+      els.tabPanels.forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `panel-${tabName}`);
+      });
+    }
+
+    function cleanUrl(href) {
+      if (!href) return BASE_URL;
+      try {
+        return new URL(href.trim(), BASE_URL).href;
+      } catch {
+        return BASE_URL;
+      }
+    }
+
+    function slugify(text) {
+      return (text || 'match').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'match';
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function parseSideScores(teamBlock) {
+      if (!teamBlock) return { halves: [], total: '0' };
+      const scoreEl = teamBlock.querySelector('.score');
+      const total = scoreEl ? scoreEl.textContent.trim() : '0';
+      const halves = [];
+      teamBlock.querySelectorAll('span').forEach(span => {
+        const val = span.textContent.trim();
+        if (!/^\d+$/.test(val)) return;
+        if (span.classList.contains('mod-t')) halves.push({ side: 'ATK', val });
+        else if (span.classList.contains('mod-ct')) halves.push({ side: 'DEF', val });
+        else if (span.classList.contains('mod-ot')) halves.push({ side: 'OT', val });
+      });
+      return { halves, total };
+    }
+
+    function getStatText(td) {
+      if (!td) return '-';
+      const both = td.querySelector('.side.mod-both');
+      if (both) return both.textContent.trim() || '-';
+      const raw = td.textContent.trim().split(/\s+/)[0];
+      return raw || '-';
+    }
+
+    function parsePlayerRows(container) {
+      const players = [];
+      if (!container) return players;
+
+      // Support VLR.gg's new div-based overview scoreboard (.ovw-table > .ovw-row)
+      const ovwRows = container.querySelectorAll('.ovw-row:not(.mod-head)');
+      if (ovwRows.length) {
+        ovwRows.forEach(row => {
+          const link = row.querySelector('.ovw-cell.mod-player a');
+          if (!link) return;
+          const nameEl = link.querySelector('.ovw-player-name, .text-of');
+          const name = (nameEl ? nameEl.textContent : link.textContent).trim();
+          const url = cleanUrl(link.getAttribute('href'));
+
+          const agentImgs = Array.from(row.querySelectorAll('.ovw-cell.mod-agents img'));
+          const agents = agentImgs
+            .map(img => (img.getAttribute('title') || img.getAttribute('alt') || '').trim().toUpperCase())
+            .filter(Boolean);
+          const agent = agents.length ? agents.join('/') : 'UNKNOWN';
+
+          const readCol = (selector) => {
+            const el = row.querySelector(selector);
+            if (!el) return '-';
+            const both = el.querySelector('.side.mod-both');
+            return (both ? both.textContent : el.textContent).trim() || '-';
+          };
+
+          const rating = readCol('.ovw-cell[data-col="rating2"], .ovw-cell[data-col="rating"]');
+          const acs = readCol('.ovw-cell[data-col="acs"]');
+          const k = readCol('.ovw-kda-stat[data-col="kills"]');
+          let d = readCol('.ovw-kda-stat[data-col="deaths"]');
+          d = d.replace(/[^0-9]/g, '') || d;
+          const a = readCol('.ovw-kda-stat[data-col="assists"]');
+
+          players.push({ name, url, agent, rating, acs, k, d, a });
+        });
+        return players;
+      }
+
+      // Legacy fallback: VLR.gg <table> overview scoreboard
+      container.querySelectorAll('tbody tr').forEach(row => {
+        const link = row.querySelector('td.mod-player a');
+        if (!link) return;
+        const nameEl = link.querySelector('.text-of');
+        const name = (nameEl ? nameEl.textContent : link.textContent).trim();
+        const url = cleanUrl(link.getAttribute('href'));
+
+        const agentImgs = Array.from(row.querySelectorAll('td.mod-agents img'));
+        const agents = agentImgs
+          .map(img => (img.getAttribute('title') || img.getAttribute('alt') || '').trim().toUpperCase())
+          .filter(Boolean);
+        const agent = agents.length ? agents.join('/') : 'UNKNOWN';
+
+        const statCells = row.querySelectorAll('td.mod-stat');
+        const kCell = row.querySelector('td.mod-vlr-kills');
+        const dCell = row.querySelector('td.mod-vlr-deaths');
+        const aCell = row.querySelector('td.mod-vlr-assists');
+
+        const rating = getStatText(statCells[0]);
+        const acs = getStatText(statCells[1]);
+        const k = kCell ? getStatText(kCell) : getStatText(statCells[2]);
+        let d = dCell ? getStatText(dCell) : getStatText(statCells[3]);
+        d = d.replace(/[^0-9]/g, '') || d;
+        const a = aCell ? getStatText(aCell) : getStatText(statCells[4]);
+
+        players.push({ name, url, agent, rating, acs, k, d, a });
+      });
+      return players;
+    }
+
+    function parseVlrHtml(html, matchUrlInput) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const teamLinks = doc.querySelectorAll('.match-header-link');
+      if (teamLinks.length < 2) {
+        throw new Error('Could not find both team headers in the HTML. Make sure it is a VLR.gg match page.');
+      }
+
+      const readTeam = (el) => {
+        const titleEl = el.querySelector('.wf-title-med');
+        return {
+          name: (titleEl ? titleEl.textContent : el.textContent).trim(),
+          url: cleanUrl(el.getAttribute('href'))
+        };
+      };
+
+      const t1 = readTeam(teamLinks[0]);
+      const t2 = readTeam(teamLinks[1]);
+
+      const scoreContainer =
+        doc.querySelector('.match-header-vs-score .js-spoiler') ||
+        doc.querySelector('.match-header-vs-score');
+      const nums = scoreContainer ? (scoreContainer.textContent.match(/\d+/g) || []) : [];
+      t1.score = nums[0] || '0';
+      t2.score = nums[1] || '0';
+
+      // Canonical URL fallback from og:url or input
+      let matchUrl = (matchUrlInput || '').trim();
+      if (!matchUrl) {
+        const og = doc.querySelector('meta[property="og:url"]');
+        const canon = doc.querySelector('link[rel="canonical"]');
+        matchUrl = (og && og.getAttribute('content')) || (canon && canon.getAttribute('href')) || BASE_URL;
+      }
+      const canonicalMatchUrl = matchUrl.split('?')[0].replace(/\/+$/, '');
+
+      let gameBlocks = doc.querySelectorAll('.vm-stats-game[data-game-id]');
+      if (!gameBlocks.length) {
+        gameBlocks = doc.querySelectorAll('.vm-stats-container > div[data-game-id]');
+      }
+
+      const maps = [];
+      gameBlocks.forEach(game => {
+        const gameId = game.getAttribute('data-game-id') || '';
+        if (!gameId || gameId === 'all') return;
+
+        const header = game.querySelector('.vm-stats-game-header');
+        if (!header) return;
+
+        const mapDiv = header.querySelector('.map');
+        if (!mapDiv) return;
+        const mapEl = mapDiv.querySelector('.map-name span') || mapDiv.querySelector('.map-name') || mapDiv.querySelector('span') || mapDiv.querySelector('div') || mapDiv;
+        const mapClone = mapEl.cloneNode(true);
+        mapClone.querySelectorAll('.picked').forEach(badge => badge.remove());
+        const mapName = mapClone.textContent.replace(/\bPICK\b/gi, '').trim().toUpperCase();
+        if (!mapName || mapName === 'N/A') return;
+
+        const teamBlocks = header.querySelectorAll('.team');
+        if (teamBlocks.length < 2) return;
+
+        const s1 = parseSideScores(teamBlocks[0]);
+        const s2 = parseSideScores(teamBlocks[1]);
+
+        // Extract round-by-round winners & sides from timeline squares
+        const rounds = [];
+        let t1Atk = 0, t1Def = 0, t2Atk = 0, t2Def = 0;
+        game.querySelectorAll('.vlr-rounds-row-col').forEach((col, idx) => {
+          const sqs = col.querySelectorAll('.rnd-sq');
+          if (sqs.length < 2) return;
+          const numEl = col.querySelector('.rnd-num');
+          const num = numEl ? parseInt(numEl.textContent.trim(), 10) || (idx + 1) : (idx + 1);
+          if (sqs[0].classList.contains('mod-win')) {
+            const side = sqs[0].classList.contains('mod-ct') ? 'DEF' : 'ATK';
+            if (side === 'DEF') t1Def++; else t1Atk++;
+            rounds.push({ num, winner: 1, side });
+          } else if (sqs[1].classList.contains('mod-win')) {
+            const side = sqs[1].classList.contains('mod-ct') ? 'DEF' : 'ATK';
+            if (side === 'DEF') t2Def++; else t2Atk++;
+            rounds.push({ num, winner: 2, side });
+          }
+        });
+
+        // If map went to OT, roll OT rounds into total ATK/DEF wins
+        const hasOt = [...s1.halves, ...s2.halves].some(h => h.side === 'OT');
+        if (hasOt && rounds.length) {
+          const applySideTotals = (halves, atk, def) => {
+            const regOrder = halves.filter(h => h.side === 'ATK' || h.side === 'DEF').map(h => h.side);
+            const order = regOrder.length >= 2 ? regOrder.slice(0, 2) : ['ATK', 'DEF'];
+            return order.map(side => ({ side, val: String(side === 'ATK' ? atk : def) }));
+          };
+          s1.halves = applySideTotals(s1.halves, t1Atk, t1Def);
+          s2.halves = applySideTotals(s2.halves, t2Atk, t2Def);
+        }
+
+        let tables = game.querySelectorAll('.ovw-table');
+        if (!tables.length) tables = game.querySelectorAll('table.wf-table-inset.mod-overview');
+        if (!tables.length) tables = game.querySelectorAll('table.wf-table-inset');
+
+        const t1Players = parsePlayerRows(tables[0]);
+        const t2Players = parsePlayerRows(tables[1]);
+        if (!t1Players.length && !t2Players.length) return;
+
+        maps.push({
+          gameId,
+          mapName,
+          statsUrl: `${canonicalMatchUrl}/?game=${encodeURIComponent(gameId)}&tab=overview`,
+          t1Halves: s1.halves,
+          t1Total: s1.total,
+          t2Halves: s2.halves,
+          t2Total: s2.total,
+          rounds,
+          t1Players,
+          t2Players
+        });
+      });
+
+      let eventName = '';
+      let eventSeries = '';
+      const eventLink = doc.querySelector('.match-header-event');
+      if (eventLink) {
+        const seriesEl = eventLink.querySelector('.match-header-event-series');
+        if (seriesEl) {
+          eventSeries = seriesEl.textContent.replace(/\s+/g, ' ').trim();
+        }
+        const titleEl = eventLink.querySelector('div[style*="font-weight"]') || eventLink.querySelector('div > div');
+        if (titleEl) {
+          eventName = titleEl.textContent.replace(/\s+/g, ' ').trim();
+        }
+        if (eventName && eventSeries && eventName.includes(eventSeries)) {
+          eventName = eventName.replace(eventSeries, '').trim();
+        }
+      }
+
+      return {
+        matchUrl: canonicalMatchUrl,
+        eventName,
+        eventSeries,
+        team1: t1,
+        team2: t2,
+        maps,
+        isExample: false
+      };
+    }
+
+    function formatRoundTable(team1Name, team2Name, m) {
+      if (els.optRoundGrid && els.optRoundGrid.checked && Array.isArray(m.rounds) && m.rounds.length) {
+        const headers = ['Team'];
+        const aligns = [':---'];
+        const row1 = [`**${team1Name}**`];
+        const row2 = [`**${team2Name}**`];
+
+        m.rounds.forEach((r, idx) => {
+          if (idx > 0 && r.num === 13) {
+            headers.push('🔄');
+            aligns.push(':---:');
+            row1.push('');
+            row2.push('');
+          } else if (idx > 0 && r.num === 25) {
+            headers.push('🕒');
+            aligns.push(':---:');
+            row1.push('');
+            row2.push('');
+          }
+          const icon = r.side === 'DEF' ? '🟩' : '🟥';
+          headers.push(String(r.num));
+          aligns.push(':---:');
+          row1.push(r.winner === 1 ? icon : '⬛');
+          row2.push(r.winner === 2 ? icon : '⬛');
+        });
+
+        headers.push('Total');
+        aligns.push(':---:');
+        row1.push(String(m.t1Total));
+        row2.push(String(m.t2Total));
+
+        return [
+          `| ${headers.join(' | ')} |`,
+          `| ${aligns.join(' | ')} |`,
+          `| ${row1.join(' | ')} |`,
+          `| ${row2.join(' | ')} |`
+        ];
+      }
+
+      const labels = (halves) => {
+        const reg = halves.filter(h => h.side === 'ATK' || h.side === 'DEF').map(h => h.side);
+        return reg.length >= 2 ? reg.slice(0, 2) : ['ATK', 'DEF'];
+      };
+      const vals = (halves) => {
+        const reg = halves.filter(h => h.side === 'ATK' || h.side === 'DEF').map(h => h.val);
+        return { h1: reg[0] || '-', h2: reg[1] || '-' };
+      };
+      const l1 = labels(m.t1Halves);
+      const l2 = labels(m.t2Halves);
+      const v1 = vals(m.t1Halves);
+      const v2 = vals(m.t2Halves);
+
+      return [
+        `| Team | ${l1[0]} | ${l1[1]} | Total |`,
+        '| :--- | :--- | :--- | :--- |',
+        `| **${team1Name}** | ${v1.h1} | ${v1.h2} | ${m.t1Total} |`,
+        `| | **${l2[0]}** | **${l2[1]}** | |`,
+        `| **${team2Name}** | ${v2.h1} | ${v2.h2} | ${m.t2Total} |`
+      ];
+    }
+
+    function generatePostTitle(match) {
+      const includeStage = els.optTitleIncludeStage.checked;
+      const includeSuffix = els.optTitleIncludeSuffix.checked;
+      const matchup = `${match.team1.name} vs ${match.team2.name}`;
+
+      let eventPart = (match.eventName || '').trim();
+      let seriesPart = (match.eventSeries || '').trim();
+      if (seriesPart && !includeStage && seriesPart.includes(':')) {
+        seriesPart = seriesPart.split(':')[0].trim();
+      }
+
+      const eventLabel = [eventPart, seriesPart].filter(Boolean).join(' - ');
+      const parts = [matchup];
+      if (eventLabel) parts.push(eventLabel);
+      if (includeSuffix) parts.push('Post-Match Thread');
+      return parts.join(' / ');
+    }
+
+    function generateMarkdown(match) {
+      const useH1 = els.optHeaderH1.checked;
+      const includeDetailed = els.optIncludeDetailedLink.checked;
+      const boldAgents = els.optBoldAgents.checked;
+      const includeMapStatsHeading = els.optIncludeMapHeading.checked;
+
+      const hPrefix = useH1 ? '#' : '##';
+      const { team1, team2, maps, matchUrl } = match;
+      const lines = [
+        `${hPrefix} [${team1.name}](${team1.url}) ${team1.score}-${team2.score} [${team2.name}](${team2.url})`,
+        '',
+        `[vlr.gg](${matchUrl})`,
+        ''
+      ];
+
+      maps.forEach(m => {
+        lines.push(`**${m.mapName}**: ${m.t1Total}-${m.t2Total}`);
+        lines.push('');
+      });
+
+      lines.push(
+        '---',
+        '',
+        `**${team1.name}** | [VLR](${team1.url})`,
+        '',
+        `**${team2.name}** | [VLR](${team2.url})`,
+        '',
+        '---'
+      );
+
+      maps.forEach((m, idx) => {
+        lines.push('', `## Map ${idx + 1}: ${m.mapName}`, '');
+        lines.push(...formatRoundTable(team1.name, team2.name, m));
+
+        if (includeMapStatsHeading) {
+          lines.push('', '### Map Stats', '');
+        } else {
+          lines.push('');
+        }
+
+        lines.push(
+          `| ${team1.name} | Rating | ACS | K | D | A |`,
+          '| :--- | :--- | :--- | :--- | :--- | :--- |'
+        );
+
+        const fmtAgent = (ag) => (boldAgents ? `**${ag}**` : ag);
+
+        m.t1Players.forEach(p => {
+          lines.push(`| [${p.name}](${p.url}) ${fmtAgent(p.agent)} | ${p.rating} | ${p.acs} | ${p.k} | ${p.d} | ${p.a} |`);
+        });
+
+        lines.push(`| **${team2.name}** | **Rating** | **ACS** | **K** | **D** | **A** |`);
+
+        m.t2Players.forEach(p => {
+          lines.push(`| [${p.name}](${p.url}) ${fmtAgent(p.agent)} | ${p.rating} | ${p.acs} | ${p.k} | ${p.d} | ${p.a} |`);
+        });
+
+        if (includeDetailed) {
+          lines.push('', `[Detailed ${m.mapName} Statistics](${m.statsUrl})`);
+        }
+      });
+
+      return lines.join('\n').trim() + '\n';
+    }
+
+    // Lightweight inline Markdown -> HTML renderer tailored to Reddit post-match format
+    function renderInline(md) {
+      let s = escapeHtml(md);
+      // Links [text](url)
+      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
+        const cls = label.toLowerCase() === 'vlr.gg' ? ' class="visited-style"' : '';
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer"${cls}>${label}</a>`;
+      });
+      // Bold **text**
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      return s;
+    }
+
+    function renderRedditPreview(markdown) {
+      const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+      let html = '';
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i].trim();
+        if (!line) {
+          i++;
+          continue;
+        }
+        if (/^---+$/.test(line)) {
+          html += '<hr />';
+          i++;
+          continue;
+        }
+        if (line.startsWith('### ')) {
+          html += `<h3>${renderInline(line.slice(4))}</h3>`;
+          i++;
+          continue;
+        }
+        if (line.startsWith('## ')) {
+          html += `<h2>${renderInline(line.slice(3))}</h2>`;
+          i++;
+          continue;
+        }
+        if (line.startsWith('# ')) {
+          html += `<h1>${renderInline(line.slice(2))}</h1>`;
+          i++;
+          continue;
+        }
+        // Markdown table
+        if (line.startsWith('|') && i + 1 < lines.length && /^\|\s*:?-{2,}/.test(lines[i + 1].trim())) {
+          const headerCells = line.slice(1, -1).split('|').map(c => c.trim());
+          html += '<div class="table-wrap"><table><thead><tr>';
+          headerCells.forEach(c => { html += `<th>${renderInline(c)}</th>`; });
+          html += '</tr></thead><tbody>';
+          i += 2;
+          while (i < lines.length && lines[i].trim().startsWith('|')) {
+            const rowText = lines[i].trim();
+            const cells = rowText.slice(1, -1).split('|').map(c => c.trim());
+            const isSubHeader = cells.every(c => c === '' || /^\*\*.*\*\*$/.test(c)) && cells.some(c => c.includes('**ATK**') || c.includes('**Rating**'));
+            html += `<tr${isSubHeader ? ' class="sub-header"' : ''}>`;
+            cells.forEach(c => { html += `<td>${renderInline(c)}</td>`; });
+            html += '</tr>';
+            i++;
+          }
+          html += '</tbody></table></div>';
+          continue;
+        }
+        html += `<p>${renderInline(line)}</p>`;
+        i++;
+      }
+
+      const titleText = (els.postTitleOutput.value || '').trim();
+      const titleHtml = titleText
+        ? `<div class="mb-4 pb-3 border-b border-[#2a3342]">
+            <div class="text-[11px] font-medium text-slate-400 mb-1">r/ValorantCompetitive</div>
+            <div class="text-lg font-bold text-white leading-snug">${escapeHtml(titleText)}</div>
+          </div>`
+        : '';
+      els.redditPreview.innerHTML = titleHtml + (html || '<p class="text-slate-500 italic">No content yet.</p>');
+    }
+
+    function applyMatch(match) {
+      state.currentMatch = match;
+      state.filename = `${slugify(match.team1.name)}_vs_${slugify(match.team2.name)}_reddit.txt`;
+      const title = generatePostTitle(match);
+      els.postTitleOutput.value = title;
+      const md = generateMarkdown(match);
+      els.markdownOutput.value = md;
+      els.filenameBadge.textContent = state.filename;
+      els.matchSummaryBadge.textContent = `${match.team1.name} ${match.team1.score}-${match.team2.score} ${match.team2.name} - ${match.maps.length} map${match.maps.length === 1 ? '' : 's'}${match.isExample ? ' (Example)' : ''}`;
+      renderRedditPreview(md);
+    }
+
+    async function fetchViaProxy(targetUrl) {
+      const mode = els.proxyMode.value;
+      const encoded = encodeURIComponent(targetUrl);
+
+      const proxyCatalog = {
+        codetabs: {
+          label: 'CodeTabs',
+          url: `https://api.codetabs.com/v1/proxy?quest=${encoded}`,
+          isJson: false
+        },
+        corsdev: {
+          label: 'proxy.cors.dev',
+          url: `https://proxy.cors.dev/${targetUrl}`,
+          isJson: false
+        },
+        allorigins_get: {
+          label: 'AllOrigins (JSON)',
+          url: `https://api.allorigins.win/get?url=${encoded}`,
+          isJson: true
+        },
+        allorigins_raw: {
+          label: 'AllOrigins (raw)',
+          url: `https://api.allorigins.win/raw?url=${encoded}`,
+          isJson: false
+        }
+      };
+
+      let candidates = [];
+      if (mode === 'custom') {
+        const prefix = els.customProxyUrl.value.trim();
+        if (!prefix || !prefix.startsWith('https://')) {
+          throw new Error('Please enter a valid https:// custom proxy URL prefix.');
+        }
+        candidates = [{ label: 'Custom Proxy', url: prefix + encoded, isJson: false }];
+      } else if (mode === 'codetabs') {
+        candidates = [proxyCatalog.codetabs, proxyCatalog.corsdev, proxyCatalog.allorigins_get];
+      } else if (mode === 'corsdev') {
+        candidates = [proxyCatalog.corsdev, proxyCatalog.codetabs, proxyCatalog.allorigins_get];
+      } else if (mode === 'allorigins') {
+        candidates = [proxyCatalog.allorigins_get, proxyCatalog.allorigins_raw, proxyCatalog.codetabs];
+      } else {
+        candidates = [
+          proxyCatalog.codetabs,
+          proxyCatalog.corsdev,
+          proxyCatalog.allorigins_get,
+          proxyCatalog.allorigins_raw
+        ];
+      }
+
+      const errors = [];
+      for (const candidate of candidates) {
+        try {
+          const resp = await fetch(candidate.url);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          let html = '';
+          if (candidate.isJson) {
+            const data = await resp.json();
+            html = (data && typeof data.contents === 'string') ? data.contents : '';
+          } else {
+            html = await resp.text();
+          }
+          if (html && html.includes('match-header-link')) {
+            return html;
+          }
+          throw new Error('not a VLR match page');
+        } catch (err) {
+          errors.push(`${candidate.label}: ${err.message}`);
+        }
+      }
+      throw new Error(`All proxies failed (${errors.join(' | ')}). Try "Paste Page HTML / Upload".`);
+    }
+
+    async function handleFetch() {
+      const url = els.matchUrl.value.trim();
+      if (!url || !url.includes('vlr.gg')) {
+        setStatus('Please enter a valid vlr.gg match URL.', 'error');
+        return;
+      }
+
+      els.btnFetch.disabled = true;
+      els.fetchSpinner.classList.remove('hidden');
+      els.fetchLabel.textContent = 'Fetching...';
+      setStatus('Fetching match page via proxy API...', 'info');
+
+      try {
+        const html = await fetchViaProxy(url);
+        const match = parseVlrHtml(html, url);
+        if (!match.maps.length) {
+          applyMatch(match);
+          setStatus('Header parsed, but no completed map tables were found in the response.', 'warning');
+        } else {
+          applyMatch(match);
+          setStatus(`Parsed ${match.team1.name} vs ${match.team2.name} (${match.maps.length} map${match.maps.length === 1 ? '' : 's'})! Ready to copy.`, 'success');
+        }
+      } catch (err) {
+        setStatus(err.message, 'error');
+      } finally {
+        els.btnFetch.disabled = false;
+        els.fetchSpinner.classList.add('hidden');
+        els.fetchLabel.textContent = 'Generate';
+      }
+    }
+
+    function handleParseHtml() {
+      const html = els.rawHtml.value.trim();
+      if (!html) {
+        setStatus('Please paste the VLR.gg match page HTML or upload a saved .html file first.', 'error');
+        return;
+      }
+      try {
+        const match = parseVlrHtml(html, els.htmlMatchUrl.value.trim());
+        applyMatch(match);
+        if (!match.maps.length) {
+          setStatus('Parsed match header, but no completed map tables were found in the pasted HTML.', 'warning');
+        } else {
+          setStatus(`Parsed ${match.team1.name} vs ${match.team2.name} (${match.maps.length} map${match.maps.length === 1 ? '' : 's'}) from HTML!`, 'success');
+        }
+      } catch (err) {
+        setStatus(err.message, 'error');
+      }
+    }
+
+    async function copyTitle() {
+      const text = els.postTitleOutput.value.trim();
+      if (!text) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          throw new Error('Clipboard API unavailable');
+        }
+        showToast('Copied Reddit post title!');
+      } catch {
+        els.postTitleOutput.select();
+        const ok = document.execCommand('copy');
+        window.getSelection()?.removeAllRanges();
+        showToast(ok ? 'Copied Reddit post title!' : 'Press Ctrl+C to copy the title.', !ok);
+      }
+    }
+
+    async function copyMarkdown() {
+      const text = els.markdownOutput.value;
+      if (!text) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          throw new Error('Clipboard API unavailable');
+        }
+        showToast('Copied Markdown to clipboard!');
+      } catch {
+        // Fallback for sandboxed iframes
+        els.markdownOutput.select();
+        const ok = document.execCommand('copy');
+        window.getSelection()?.removeAllRanges();
+        showToast(ok ? 'Copied Markdown to clipboard!' : 'Press Ctrl+C to copy from the editor.', !ok);
+      }
+    }
+
+    function downloadMarkdown() {
+      const text = els.markdownOutput.value;
+      if (!text) return;
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = state.filename || 'vlr_reddit.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${state.filename}`);
+    }
+
+    // Event bindings
+    els.tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    els.jumpToHtml.addEventListener('click', () => switchTab('html'));
+    els.proxyMode.addEventListener('change', () => {
+      els.customProxyWrap.classList.toggle('hidden', els.proxyMode.value !== 'custom');
+    });
+    els.btnFetch.addEventListener('click', handleFetch);
+    els.matchUrl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleFetch();
+    });
+    els.btnParseHtml.addEventListener('click', handleParseHtml);
+    els.btnClearHtml.addEventListener('click', () => {
+      els.rawHtml.value = '';
+      els.htmlMatchUrl.value = '';
+      clearStatus();
+    });
+    els.htmlFileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        els.rawHtml.value = String(reader.result || '');
+        handleParseHtml();
+      };
+      reader.readAsText(file);
+    });
+    els.btnLoadDemo.addEventListener('click', () => {
+      els.matchUrl.value = EXAMPLE_MATCH.matchUrl;
+      applyMatch(EXAMPLE_MATCH);
+      setStatus('Loaded BBL Esports vs PEAKY example match.', 'info');
+    });
+    els.btnCopy.addEventListener('click', copyMarkdown);
+    els.btnCopyTop.addEventListener('click', copyMarkdown);
+    els.btnCopyTitle.addEventListener('click', copyTitle);
+    els.postTitleOutput.addEventListener('input', () => {
+      renderRedditPreview(els.markdownOutput.value);
+    });
+    els.btnDownload.addEventListener('click', downloadMarkdown);
+
+    // Live re-render when user edits Markdown manually
+    els.markdownOutput.addEventListener('input', () => {
+      renderRedditPreview(els.markdownOutput.value);
+    });
+
+    // Re-generate when formatting options change
+    [els.optHeaderH1, els.optIncludeDetailedLink, els.optBoldAgents, els.optIncludeMapHeading, els.optTitleIncludeStage, els.optTitleIncludeSuffix, els.optRoundGrid].forEach(cb => {
+      cb.addEventListener('change', () => {
+        if (state.currentMatch) {
+          els.postTitleOutput.value = generatePostTitle(state.currentMatch);
+          const md = generateMarkdown(state.currentMatch);
+          els.markdownOutput.value = md;
+          renderRedditPreview(md);
+        }
+      });
+    });
+
+    // Start empty; Load Example button loads the sample on demand
+    renderRedditPreview('');
+  </script>
+</body>
+</html>
